@@ -554,7 +554,7 @@ footer{background:var(--y);color:var(--ink);padding:4rem 0 2rem;overflow:hidden}
 
   // ---------- hero frame sequence ----------
   const N = 366, canvas = document.getElementById('film'), ctx = canvas.getContext('2d');
-  const frames = new Array(N);
+  const frames = new Array(N), blurC = document.createElement('canvas');
   // frames 0–143 live in this repo, 144–365 in the kms-frames repo (same github.io site)
   const src = i => `${i < 144 ? 'frames' : '/kms-frames/frames'}/f${String(i).padStart(3, '0')}.webp?v=10`;
   let loaded = 0, current = -1;
@@ -575,7 +575,7 @@ footer{background:var(--y);color:var(--ink);padding:4rem 0 2rem;overflow:hidden}
   });
 
   function size() {
-    const dpr = Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(VW * dpr); canvas.height = Math.round(VH * dpr);
     current = -1; draw(targetFrame);
   }
@@ -589,8 +589,21 @@ footer{background:var(--y);color:var(--ink);padding:4rem 0 2rem;overflow:hidden}
     if (i === current && img === frames[i]) return;
     current = frames[i] ? i : -1;
     const cw = canvas.width, ch = canvas.height, ir = img.width / img.height, cr = cw / ch;
-    let w, h; if (cr > ir) { w = cw; h = cw / ir; } else { h = ch; w = ch * ir; }
-    ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
+    if (cr < 0.9) {
+      // upright phone: show the WHOLE photo (same framing as laptop), sharp, over a soft blurred copy of itself
+      const bw = 36, bh = Math.round(36 / cr);
+      blurC.width = bw; blurC.height = bh;
+      const bx = blurC.getContext('2d'), sw = bh * ir;
+      bx.drawImage(img, (bw - sw) / 2, 0, sw, bh);               // tiny cover copy = natural blur when scaled up
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(blurC, 0, 0, cw, ch);
+      ctx.fillStyle = 'rgba(11,11,10,.55)'; ctx.fillRect(0, 0, cw, ch);
+      const w = cw, h = cw / ir, y = Math.round(ch * 0.33 - h / 2);
+      ctx.drawImage(img, 0, Math.max(Math.round(ch * 0.1), y), w, h);
+    } else {
+      let w, h; if (cr > ir) { w = cw; h = cw / ir; } else { h = ch; w = ch * ir; }
+      ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
+    }
   }
 
   const hero = document.getElementById('hero');
